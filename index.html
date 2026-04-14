@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DSA 300 — Pattern-Wise Tracker</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg2: #f7f7f5;
+    --bg3: #f0efe9;
+    --text: #1a1a1a;
+    --text2: #6b6b6b;
+    --text3: #9b9b9b;
+    --border: rgba(0,0,0,0.10);
+    --border2: rgba(0,0,0,0.18);
+    --info-bg: #e6f1fb;
+    --info-text: #0c447c;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg2); color: var(--text); min-height: 100vh; }
+
+  /* HEADER */
+  .site-header { background: var(--bg); border-bottom: 0.5px solid var(--border); padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .site-title { font-size: 18px; font-weight: 600; color: var(--text); }
+  .site-sub { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .header-stats { display: flex; gap: 16px; }
+  .hstat { text-align: right; }
+  .hstat-v { font-size: 20px; font-weight: 600; color: var(--text); }
+  .hstat-l { font-size: 11px; color: var(--text2); }
+
+  /* MASTER BAR */
+  .master-bar-wrap { height: 4px; background: #e0e0e0; }
+  .master-bar-fill { height: 4px; background: #1D9E75; transition: width 0.4s; }
+
+  /* LAYOUT */
+  .layout { display: grid; grid-template-columns: 260px 1fr; min-height: calc(100vh - 64px); }
+
+  /* SIDEBAR */
+  .sidebar { background: var(--bg); border-right: 0.5px solid var(--border); padding: 1rem; position: sticky; top: 64px; height: calc(100vh - 64px); overflow-y: auto; }
+  .sidebar-title { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 10px; }
+  .pat-nav-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: var(--radius); cursor: pointer; margin-bottom: 2px; transition: background 0.15s; }
+  .pat-nav-item:hover { background: var(--bg2); }
+  .pat-nav-item.active { background: var(--info-bg); }
+  .pat-nav-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .pat-nav-name { font-size: 13px; color: var(--text); flex: 1; }
+  .pat-nav-count { font-size: 11px; color: var(--text2); }
+  .pat-nav-prog { height: 3px; background: #e0e0e0; border-radius: 2px; margin-top: 3px; overflow: hidden; }
+  .pat-nav-fill { height: 3px; border-radius: 2px; transition: width 0.3s; }
+  .sidebar-divider { height: 0.5px; background: var(--border); margin: 12px 0; }
+
+  /* MAIN CONTENT */
+  .main { padding: 1.25rem; }
+  .controls { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1rem; margin-bottom: 1rem; }
+  .search-input { width: 100%; padding: 8px 12px; border: 0.5px solid var(--border2); border-radius: var(--radius); font-size: 13px; background: var(--bg); color: var(--text); margin-bottom: 10px; }
+  .search-input:focus { outline: none; border-color: #185FA5; }
+  .diff-filters { display: flex; gap: 6px; flex-wrap: wrap; }
+  .df-btn { padding: 4px 12px; border-radius: 14px; border: 0.5px solid var(--border2); background: transparent; font-size: 12px; cursor: pointer; color: var(--text2); transition: all 0.15s; }
+  .df-btn.active-all { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .df-btn.active-VE { background: #EAF3DE; color: #27500A; border-color: #3B6D11; }
+  .df-btn.active-E  { background: #E6F1FB; color: #0C447C; border-color: #185FA5; }
+  .df-btn.active-M  { background: #FAEEDA; color: #633806; border-color: #854F0B; }
+  .df-btn.active-H  { background: #FCEBEB; color: #791F1F; border-color: #A32D2D; }
+
+  /* PATTERN BLOCK */
+  .pat-block { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); margin-bottom: 1rem; overflow: hidden; }
+  .pat-block-hdr { display: flex; align-items: center; gap: 10px; padding: 0.75rem 1rem; cursor: pointer; user-select: none; }
+  .pat-block-hdr:hover { background: var(--bg2); }
+  .pat-emoji { font-size: 18px; flex-shrink: 0; }
+  .pat-block-name { font-size: 15px; font-weight: 600; color: var(--text); flex: 1; }
+  .pat-block-meta { font-size: 12px; color: var(--text2); }
+  .pat-block-chev { font-size: 11px; color: var(--text3); transition: transform 0.2s; }
+  .pat-block-chev.open { transform: rotate(180deg); }
+  .pat-prog-bar { height: 3px; }
+  .pat-prog-fill { height: 3px; transition: width 0.3s; }
+
+  /* QUESTION LIST */
+  .q-list { border-top: 0.5px solid var(--border); }
+  .q-item { display: flex; align-items: flex-start; gap: 10px; padding: 8px 1rem; border-bottom: 0.5px solid var(--border); transition: background 0.1s; }
+  .q-item:last-child { border-bottom: none; }
+  .q-item:hover { background: var(--bg2); }
+  .q-item.hidden { display: none; }
+  .q-cb { margin-top: 3px; width: 15px; height: 15px; cursor: pointer; flex-shrink: 0; accent-color: #1D9E75; }
+  .q-body { flex: 1; min-width: 0; }
+  .q-link { font-size: 13px; color: #185FA5; text-decoration: none; display: block; line-height: 1.5; }
+  .q-link:hover { text-decoration: underline; }
+  .q-link.done { color: var(--text3); text-decoration: line-through; }
+  .q-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .diff-tag { font-size: 10px; padding: 2px 8px; border-radius: 10px; font-weight: 500; }
+  .dVE { background: #EAF3DE; color: #27500A; }
+  .dE  { background: #E6F1FB; color: #0C447C; }
+  .dM  { background: #FAEEDA; color: #633806; }
+  .dH  { background: #FCEBEB; color: #791F1F; }
+  .src-tag { font-size: 10px; padding: 2px 8px; border-radius: 10px; background: var(--bg2); color: var(--text2); border: 0.5px solid var(--border); }
+  .empty-block { padding: 1.5rem; text-align: center; font-size: 13px; color: var(--text3); }
+
+  /* STATS GRID */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 1rem; }
+  .stat-card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 0.75rem 1rem; }
+  .stat-label { font-size: 11px; color: var(--text2); margin-bottom: 3px; }
+  .stat-value { font-size: 22px; font-weight: 600; color: var(--text); }
+
+  /* RESPONSIVE */
+  @media (max-width: 768px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .header-stats { display: none; }
+  }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div>
+    <div class="site-title">DSA 300 — Pattern-Wise Tracker</div>
+    <div class="site-sub">by Deepanshu Chaurasia · 180-Day DSA Challenge</div>
+  </div>
+  <div class="header-stats">
+    <div class="hstat"><div class="hstat-v" id="hs-done">0</div><div class="hstat-l">Solved</div></div>
+    <div class="hstat"><div class="hstat-v" id="hs-total">0</div><div class="hstat-l">Total</div></div>
+    <div class="hstat"><div class="hstat-v" id="hs-pct">0%</div><div class="hstat-l">Progress</div></div>
+  </div>
+</header>
+<div class="master-bar-wrap"><div class="master-bar-fill" id="master-fill" style="width:0%"></div></div>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-title">Patterns</div>
+    <div id="sidebar-nav"></div>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-title">Sources</div>
+    <div style="font-size:12px;color:var(--text2);line-height:2;">
+      NeetCode 150<br>Striver SDE Sheet<br>Love Babbar 450<br>Grokking 16 Patterns<br>Kunal Kushwaha Bootcamp<br>Blind 75 · Grind 75
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-label">Total Questions</div><div class="stat-value" id="s-total">0</div></div>
+      <div class="stat-card"><div class="stat-label">Solved</div><div class="stat-value" id="s-done" style="color:#1D9E75">0</div></div>
+      <div class="stat-card"><div class="stat-label">Remaining</div><div class="stat-value" id="s-rem">0</div></div>
+      <div class="stat-card"><div class="stat-label">Progress</div><div class="stat-value" id="s-pct">0%</div></div>
+    </div>
+
+    <div class="controls">
+      <input class="search-input" id="srch" placeholder="🔍  Search any question..." oninput="applyFilters()">
+      <div class="diff-filters">
+        <button class="df-btn active-all" data-d="ALL" onclick="setDiff(this)">All Levels</button>
+        <button class="df-btn" data-d="VE" onclick="setDiff(this)">🟢 Very Easy</button>
+        <button class="df-btn" data-d="E"  onclick="setDiff(this)">🔵 Easy</button>
+        <button class="df-btn" data-d="M"  onclick="setDiff(this)">🟡 Medium</button>
+        <button class="df-btn" data-d="H"  onclick="setDiff(this)">🔴 Hard</button>
+      </div>
+    </div>
+
+    <div id="pat-container"></div>
+  </main>
+</div>
+
+<script>
+const PATTERNS = [
+  { id:"SW", name:"Sliding Window", emoji:"🪟", color:"#534AB7", bg:"#EEEDFE",
+    qs:[
+      {n:"Maximum Average Subarray I",u:"https://leetcode.com/problems/maximum-average-subarray-i/",d:"VE",s:"NeetCode"},
+      {n:"Max Consecutive Ones",u:"https://leetcode.com/problems/max-consecutive-ones/",d:"VE",s:"Kunal K."},
+      {n:"Contains Duplicate II",u:"https://leetcode.com/problems/contains-duplicate-ii/",d:"VE",s:"Grind 75"},
+      {n:"Running Sum of 1d Array",u:"https://leetcode.com/problems/running-sum-of-1d-array/",d:"VE",s:"Kunal K."},
+      {n:"Find All Anagrams in a String",u:"https://leetcode.com/problems/find-all-anagrams-in-a-string/",d:"VE",s:"Love Babbar"},
+      {n:"Best Time to Buy and Sell Stock",u:"https://leetcode.com/problems/best-time-to-buy-and-sell-stock/",d:"E",s:"NeetCode"},
+      {n:"Longest Substring Without Repeating Characters",u:"https://leetcode.com/problems/longest-substring-without-repeating-characters/",d:"E",s:"NeetCode"},
+      {n:"Permutation in String",u:"https://leetcode.com/problems/permutation-in-string/",d:"E",s:"NeetCode"},
+      {n:"Max Consecutive Ones III",u:"https://leetcode.com/problems/max-consecutive-ones-iii/",d:"E",s:"Grokking"},
+      {n:"Minimum Size Subarray Sum",u:"https://leetcode.com/problems/minimum-size-subarray-sum/",d:"E",s:"Striver"},
+      {n:"Longest Repeating Character Replacement",u:"https://leetcode.com/problems/longest-repeating-character-replacement/",d:"M",s:"NeetCode"},
+      {n:"Fruit Into Baskets",u:"https://leetcode.com/problems/fruit-into-baskets/",d:"M",s:"Grokking"},
+      {n:"Subarrays with K Different Integers",u:"https://leetcode.com/problems/subarrays-with-k-different-integers/",d:"M",s:"Grokking"},
+      {n:"Maximum Points You Can Obtain from Cards",u:"https://leetcode.com/problems/maximum-points-you-can-obtain-from-cards/",d:"M",s:"Striver"},
+      {n:"Number of Substrings Containing All Three Characters",u:"https://leetcode.com/problems/number-of-substrings-containing-all-three-characters/",d:"M",s:"Striver"},
+      {n:"Minimum Window Substring",u:"https://leetcode.com/problems/minimum-window-substring/",d:"H",s:"NeetCode"},
+      {n:"Sliding Window Maximum",u:"https://leetcode.com/problems/sliding-window-maximum/",d:"H",s:"NeetCode"},
+      {n:"Shortest Subarray with Sum at Least K",u:"https://leetcode.com/problems/shortest-subarray-with-sum-at-least-k/",d:"H",s:"Grokking"},
+      {n:"Substring with Concatenation of All Words",u:"https://leetcode.com/problems/substring-with-concatenation-of-all-words/",d:"H",s:"Striver"},
+      {n:"Sliding Window Median",u:"https://leetcode.com/problems/sliding-window-median/",d:"H",s:"NeetCode"},
+    ]},
+  { id:"TP", name:"Two Pointers", emoji:"👆", color:"#0F6E56", bg:"#E1F5EE",
+    qs:[
+      {n:"Valid Palindrome",u:"https://leetcode.com/problems/valid-palindrome/",d:"VE",s:"NeetCode"},
+      {n:"Reverse String",u:"https://leetcode.com/problems/reverse-string/",d:"VE",s:"Kunal K."},
+      {n:"Squares of a Sorted Array",u:"https://leetcode.com/problems/squares-of-a-sorted-array/",d:"VE",s:"Kunal K."},
+      {n:"Merge Sorted Array",u:"https://leetcode.com/problems/merge-sorted-array/",d:"VE",s:"Kunal K."},
+      {n:"Two Sum II - Input Array Is Sorted",u:"https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/",d:"E",s:"NeetCode"},
+      {n:"Remove Duplicates from Sorted Array",u:"https://leetcode.com/problems/remove-duplicates-from-sorted-array/",d:"E",s:"Kunal K."},
+      {n:"Move Zeroes",u:"https://leetcode.com/problems/move-zeroes/",d:"E",s:"Grind 75"},
+      {n:"Is Subsequence",u:"https://leetcode.com/problems/is-subsequence/",d:"E",s:"Grind 75"},
+      {n:"3Sum",u:"https://leetcode.com/problems/3sum/",d:"M",s:"NeetCode"},
+      {n:"Container With Most Water",u:"https://leetcode.com/problems/container-with-most-water/",d:"M",s:"NeetCode"},
+      {n:"Sort Colors (Dutch Flag)",u:"https://leetcode.com/problems/sort-colors/",d:"M",s:"Striver"},
+      {n:"3Sum Closest",u:"https://leetcode.com/problems/3sum-closest/",d:"M",s:"Striver"},
+      {n:"4Sum",u:"https://leetcode.com/problems/4sum/",d:"M",s:"Kunal K."},
+      {n:"Trapping Rain Water",u:"https://leetcode.com/problems/trapping-rain-water/",d:"H",s:"Striver"},
+      {n:"Minimum Window Substring (Two Ptr variant)",u:"https://leetcode.com/problems/minimum-window-substring/",d:"H",s:"Blind 75"},
+    ]},
+  { id:"PS", name:"Prefix Sum", emoji:"➕", color:"#185FA5", bg:"#E6F1FB",
+    qs:[
+      {n:"Running Sum of 1d Array",u:"https://leetcode.com/problems/running-sum-of-1d-array/",d:"VE",s:"Kunal K."},
+      {n:"Find the Highest Altitude",u:"https://leetcode.com/problems/find-the-highest-altitude/",d:"VE",s:"Kunal K."},
+      {n:"Range Sum Query - Immutable",u:"https://leetcode.com/problems/range-sum-query-immutable/",d:"VE",s:"Grind 75"},
+      {n:"Left and Right Sum Differences",u:"https://leetcode.com/problems/left-and-right-sum-differences/",d:"VE",s:"NeetCode"},
+      {n:"Subarray Sum Equals K",u:"https://leetcode.com/problems/subarray-sum-equals-k/",d:"E",s:"Grokking"},
+      {n:"Find Pivot Index",u:"https://leetcode.com/problems/find-pivot-index/",d:"E",s:"NeetCode"},
+      {n:"Product of Array Except Self",u:"https://leetcode.com/problems/product-of-array-except-self/",d:"M",s:"NeetCode"},
+      {n:"Contiguous Array",u:"https://leetcode.com/problems/contiguous-array/",d:"M",s:"Grind 75"},
+      {n:"Maximum Size Subarray Sum Equals k",u:"https://leetcode.com/problems/maximum-size-subarray-sum-equals-k/",d:"M",s:"Love Babbar"},
+      {n:"Subarray Sums Divisible by K",u:"https://leetcode.com/problems/subarray-sums-divisible-by-k/",d:"M",s:"Striver"},
+      {n:"Count of Range Sum",u:"https://leetcode.com/problems/count-of-range-sum/",d:"H",s:"Grokking"},
+      {n:"Count Subarrays with Sum in Range",u:"https://www.geeksforgeeks.org/number-subarrays-sum-less-k/",d:"M",s:"Striver"},
+    ]},
+  { id:"BS", name:"Binary Search", emoji:"🔍", color:"#854F0B", bg:"#FAEEDA",
+    qs:[
+      {n:"Binary Search",u:"https://leetcode.com/problems/binary-search/",d:"VE",s:"NeetCode"},
+      {n:"Square Root — Sqrt(x)",u:"https://leetcode.com/problems/sqrtx/",d:"VE",s:"Kunal K."},
+      {n:"Guess Number Higher or Lower",u:"https://leetcode.com/problems/guess-number-higher-or-lower/",d:"VE",s:"Kunal K."},
+      {n:"First Bad Version",u:"https://leetcode.com/problems/first-bad-version/",d:"VE",s:"Kunal K."},
+      {n:"Search Insert Position",u:"https://leetcode.com/problems/search-insert-position/",d:"VE",s:"Kunal K."},
+      {n:"Valid Perfect Square",u:"https://leetcode.com/problems/valid-perfect-square/",d:"E",s:"Kunal K."},
+      {n:"Kth Missing Positive Number",u:"https://leetcode.com/problems/kth-missing-positive-number/",d:"E",s:"Kunal K."},
+      {n:"Peak Index in Mountain Array",u:"https://leetcode.com/problems/peak-index-in-a-mountain-array/",d:"E",s:"Kunal K."},
+      {n:"Search a 2D Matrix",u:"https://leetcode.com/problems/search-a-2d-matrix/",d:"M",s:"NeetCode"},
+      {n:"Koko Eating Bananas",u:"https://leetcode.com/problems/koko-eating-bananas/",d:"M",s:"NeetCode"},
+      {n:"Search in Rotated Sorted Array",u:"https://leetcode.com/problems/search-in-rotated-sorted-array/",d:"M",s:"NeetCode"},
+      {n:"Find Minimum in Rotated Sorted Array",u:"https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/",d:"M",s:"NeetCode"},
+      {n:"Find Peak Element",u:"https://leetcode.com/problems/find-peak-element/",d:"M",s:"Kunal K."},
+      {n:"Capacity to Ship Packages Within D Days",u:"https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/",d:"M",s:"Striver"},
+      {n:"Median of Two Sorted Arrays",u:"https://leetcode.com/problems/median-of-two-sorted-arrays/",d:"H",s:"NeetCode"},
+      {n:"Split Array Largest Sum",u:"https://leetcode.com/problems/split-array-largest-sum/",d:"H",s:"Grokking"},
+      {n:"Find in Mountain Array",u:"https://leetcode.com/problems/find-in-mountain-array/",d:"H",s:"Kunal K."},
+    ]},
+  { id:"RB", name:"Recursion & Backtracking", emoji:"🔁", color:"#993C1D", bg:"#FAECE7",
+    qs:[
+      {n:"Fibonacci Number",u:"https://leetcode.com/problems/fibonacci-number/",d:"VE",s:"Kunal K."},
+      {n:"Power of Two",u:"https://leetcode.com/problems/power-of-two/",d:"VE",s:"Kunal K."},
+      {n:"Reverse String (Recursive)",u:"https://leetcode.com/problems/reverse-string/",d:"VE",s:"Kunal K."},
+      {n:"Pow(x, n)",u:"https://leetcode.com/problems/powx-n/",d:"E",s:"Striver"},
+      {n:"Subsets",u:"https://leetcode.com/problems/subsets/",d:"E",s:"NeetCode"},
+      {n:"Letter Combinations of a Phone Number",u:"https://leetcode.com/problems/letter-combinations-of-a-phone-number/",d:"M",s:"NeetCode"},
+      {n:"Combination Sum",u:"https://leetcode.com/problems/combination-sum/",d:"M",s:"NeetCode"},
+      {n:"Permutations",u:"https://leetcode.com/problems/permutations/",d:"M",s:"NeetCode"},
+      {n:"Subsets II",u:"https://leetcode.com/problems/subsets-ii/",d:"M",s:"Grokking"},
+      {n:"Combination Sum II",u:"https://leetcode.com/problems/combination-sum-ii/",d:"M",s:"Grokking"},
+      {n:"Word Search",u:"https://leetcode.com/problems/word-search/",d:"M",s:"NeetCode"},
+      {n:"Generate Parentheses",u:"https://leetcode.com/problems/generate-parentheses/",d:"M",s:"NeetCode"},
+      {n:"Palindrome Partitioning",u:"https://leetcode.com/problems/palindrome-partitioning/",d:"M",s:"Striver"},
+      {n:"N-Queens",u:"https://leetcode.com/problems/n-queens/",d:"H",s:"Striver"},
+      {n:"Sudoku Solver",u:"https://leetcode.com/problems/sudoku-solver/",d:"H",s:"Striver"},
+      {n:"Rat in a Maze",u:"https://www.geeksforgeeks.org/rat-in-a-maze-backtracking-2/",d:"H",s:"Love Babbar"},
+    ]},
+  { id:"LL", name:"Linked List", emoji:"🔗", color:"#72243E", bg:"#FBEAF0",
+    qs:[
+      {n:"Reverse Linked List",u:"https://leetcode.com/problems/reverse-linked-list/",d:"VE",s:"NeetCode"},
+      {n:"Middle of the Linked List",u:"https://leetcode.com/problems/middle-of-the-linked-list/",d:"VE",s:"Kunal K."},
+      {n:"Linked List Cycle",u:"https://leetcode.com/problems/linked-list-cycle/",d:"VE",s:"NeetCode"},
+      {n:"Remove Duplicates from Sorted List",u:"https://leetcode.com/problems/remove-duplicates-from-sorted-list/",d:"VE",s:"Love Babbar"},
+      {n:"Merge Two Sorted Lists",u:"https://leetcode.com/problems/merge-two-sorted-lists/",d:"E",s:"NeetCode"},
+      {n:"Palindrome Linked List",u:"https://leetcode.com/problems/palindrome-linked-list/",d:"E",s:"Love Babbar"},
+      {n:"Intersection of Two Linked Lists",u:"https://leetcode.com/problems/intersection-of-two-linked-lists/",d:"E",s:"Love Babbar"},
+      {n:"Remove Nth Node From End of List",u:"https://leetcode.com/problems/remove-nth-node-from-end-of-list/",d:"M",s:"NeetCode"},
+      {n:"Add Two Numbers",u:"https://leetcode.com/problems/add-two-numbers/",d:"M",s:"NeetCode"},
+      {n:"Reorder List",u:"https://leetcode.com/problems/reorder-list/",d:"M",s:"NeetCode"},
+      {n:"Copy List With Random Pointer",u:"https://leetcode.com/problems/copy-list-with-random-pointer/",d:"M",s:"NeetCode"},
+      {n:"Sort List",u:"https://leetcode.com/problems/sort-list/",d:"M",s:"Striver"},
+      {n:"LRU Cache",u:"https://leetcode.com/problems/lru-cache/",d:"M",s:"NeetCode"},
+      {n:"Find the Duplicate Number",u:"https://leetcode.com/problems/find-the-duplicate-number/",d:"M",s:"NeetCode"},
+      {n:"Merge K Sorted Lists",u:"https://leetcode.com/problems/merge-k-sorted-lists/",d:"H",s:"NeetCode"},
+      {n:"Reverse Nodes in k-Group",u:"https://leetcode.com/problems/reverse-nodes-in-k-group/",d:"H",s:"Striver"},
+    ]},
+  { id:"SQ", name:"Stack & Queue", emoji:"📚", color:"#3B6D11", bg:"#EAF3DE",
+    qs:[
+      {n:"Valid Parentheses",u:"https://leetcode.com/problems/valid-parentheses/",d:"VE",s:"NeetCode"},
+      {n:"Implement Stack using Queues",u:"https://leetcode.com/problems/implement-stack-using-queues/",d:"VE",s:"Kunal K."},
+      {n:"Implement Queue using Stacks",u:"https://leetcode.com/problems/implement-queue-using-stacks/",d:"VE",s:"Kunal K."},
+      {n:"Baseball Game",u:"https://leetcode.com/problems/baseball-game/",d:"VE",s:"Grind 75"},
+      {n:"Min Stack",u:"https://leetcode.com/problems/min-stack/",d:"E",s:"NeetCode"},
+      {n:"Evaluate Reverse Polish Notation",u:"https://leetcode.com/problems/evaluate-reverse-polish-notation/",d:"E",s:"NeetCode"},
+      {n:"Next Greater Element I",u:"https://leetcode.com/problems/next-greater-element-i/",d:"E",s:"Love Babbar"},
+      {n:"Daily Temperatures",u:"https://leetcode.com/problems/daily-temperatures/",d:"M",s:"NeetCode"},
+      {n:"Car Fleet",u:"https://leetcode.com/problems/car-fleet/",d:"M",s:"NeetCode"},
+      {n:"Asteroid Collision",u:"https://leetcode.com/problems/asteroid-collision/",d:"M",s:"Grind 75"},
+      {n:"Remove K Digits",u:"https://leetcode.com/problems/remove-k-digits/",d:"M",s:"Grokking"},
+      {n:"Decode String",u:"https://leetcode.com/problems/decode-string/",d:"M",s:"Grind 75"},
+      {n:"Largest Rectangle in Histogram",u:"https://leetcode.com/problems/largest-rectangle-in-histogram/",d:"H",s:"Striver"},
+      {n:"Trapping Rain Water (Stack)",u:"https://leetcode.com/problems/trapping-rain-water/",d:"H",s:"Love Babbar"},
+      {n:"Maximum Frequency Stack",u:"https://leetcode.com/problems/maximum-frequency-stack/",d:"H",s:"Grokking"},
+    ]},
+  { id:"TR", name:"Trees & BST", emoji:"🌳", color:"#085041", bg:"#E1F5EE",
+    qs:[
+      {n:"Invert Binary Tree",u:"https://leetcode.com/problems/invert-binary-tree/",d:"VE",s:"NeetCode"},
+      {n:"Maximum Depth of Binary Tree",u:"https://leetcode.com/problems/maximum-depth-of-binary-tree/",d:"VE",s:"NeetCode"},
+      {n:"Symmetric Tree",u:"https://leetcode.com/problems/symmetric-tree/",d:"VE",s:"Love Babbar"},
+      {n:"Path Sum",u:"https://leetcode.com/problems/path-sum/",d:"VE",s:"Grokking"},
+      {n:"Diameter of Binary Tree",u:"https://leetcode.com/problems/diameter-of-binary-tree/",d:"E",s:"NeetCode"},
+      {n:"Balanced Binary Tree",u:"https://leetcode.com/problems/balanced-binary-tree/",d:"E",s:"NeetCode"},
+      {n:"Lowest Common Ancestor of BST",u:"https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-search-tree/",d:"E",s:"NeetCode"},
+      {n:"Binary Tree Level Order Traversal",u:"https://leetcode.com/problems/binary-tree-level-order-traversal/",d:"M",s:"NeetCode"},
+      {n:"Binary Tree Right Side View",u:"https://leetcode.com/problems/binary-tree-right-side-view/",d:"M",s:"NeetCode"},
+      {n:"Validate Binary Search Tree",u:"https://leetcode.com/problems/validate-binary-search-tree/",d:"M",s:"NeetCode"},
+      {n:"Kth Smallest Element in BST",u:"https://leetcode.com/problems/kth-smallest-element-in-a-bst/",d:"M",s:"NeetCode"},
+      {n:"Construct Binary Tree from Preorder and Inorder",u:"https://leetcode.com/problems/construct-binary-tree-from-preorder-and-inorder-traversal/",d:"M",s:"NeetCode"},
+      {n:"Maximum Width of Binary Tree",u:"https://leetcode.com/problems/maximum-width-of-binary-tree/",d:"M",s:"Striver"},
+      {n:"Flatten Binary Tree to Linked List",u:"https://leetcode.com/problems/flatten-binary-tree-to-linked-list/",d:"M",s:"Striver"},
+      {n:"Binary Tree Maximum Path Sum",u:"https://leetcode.com/problems/binary-tree-maximum-path-sum/",d:"H",s:"NeetCode"},
+      {n:"Serialize and Deserialize Binary Tree",u:"https://leetcode.com/problems/serialize-and-deserialize-binary-tree/",d:"H",s:"NeetCode"},
+    ]},
+  { id:"GRP", name:"Graphs BFS/DFS", emoji:"🗺️", color:"#A32D2D", bg:"#FCEBEB",
+    qs:[
+      {n:"Flood Fill",u:"https://leetcode.com/problems/flood-fill/",d:"VE",s:"Grind 75"},
+      {n:"Number of Islands",u:"https://leetcode.com/problems/number-of-islands/",d:"E",s:"NeetCode"},
+      {n:"Clone Graph",u:"https://leetcode.com/problems/clone-graph/",d:"E",s:"NeetCode"},
+      {n:"Rotting Oranges",u:"https://leetcode.com/problems/rotting-oranges/",d:"M",s:"Grind 75"},
+      {n:"Course Schedule",u:"https://leetcode.com/problems/course-schedule/",d:"M",s:"NeetCode"},
+      {n:"Course Schedule II",u:"https://leetcode.com/problems/course-schedule-ii/",d:"M",s:"NeetCode"},
+      {n:"Pacific Atlantic Water Flow",u:"https://leetcode.com/problems/pacific-atlantic-water-flow/",d:"M",s:"NeetCode"},
+      {n:"Surrounded Regions",u:"https://leetcode.com/problems/surrounded-regions/",d:"M",s:"Striver"},
+      {n:"Number of Connected Components",u:"https://leetcode.com/problems/number-of-connected-components-in-an-undirected-graph/",d:"M",s:"NeetCode"},
+      {n:"Redundant Connection",u:"https://leetcode.com/problems/redundant-connection/",d:"M",s:"NeetCode"},
+      {n:"Network Delay Time (Dijkstra)",u:"https://leetcode.com/problems/network-delay-time/",d:"M",s:"Striver"},
+      {n:"Walls and Gates",u:"https://leetcode.com/problems/walls-and-gates/",d:"M",s:"NeetCode"},
+      {n:"Min Cost to Connect All Points",u:"https://leetcode.com/problems/min-cost-to-connect-all-points/",d:"M",s:"NeetCode"},
+      {n:"Word Ladder",u:"https://leetcode.com/problems/word-ladder/",d:"H",s:"Striver"},
+      {n:"Alien Dictionary",u:"https://leetcode.com/problems/alien-dictionary/",d:"H",s:"Blind 75"},
+      {n:"Cheapest Flights Within K Stops",u:"https://leetcode.com/problems/cheapest-flights-within-k-stops/",d:"H",s:"Striver"},
+    ]},
+  { id:"DP", name:"Dynamic Programming", emoji:"💡", color:"#3C3489", bg:"#EEEDFE",
+    qs:[
+      {n:"Climbing Stairs",u:"https://leetcode.com/problems/climbing-stairs/",d:"VE",s:"NeetCode"},
+      {n:"Fibonacci Number",u:"https://leetcode.com/problems/fibonacci-number/",d:"VE",s:"Kunal K."},
+      {n:"Min Cost Climbing Stairs",u:"https://leetcode.com/problems/min-cost-climbing-stairs/",d:"VE",s:"NeetCode"},
+      {n:"House Robber",u:"https://leetcode.com/problems/house-robber/",d:"E",s:"NeetCode"},
+      {n:"Coin Change",u:"https://leetcode.com/problems/coin-change/",d:"M",s:"NeetCode"},
+      {n:"Longest Increasing Subsequence",u:"https://leetcode.com/problems/longest-increasing-subsequence/",d:"M",s:"NeetCode"},
+      {n:"Longest Common Subsequence",u:"https://leetcode.com/problems/longest-common-subsequence/",d:"M",s:"NeetCode"},
+      {n:"0-1 Knapsack",u:"https://www.geeksforgeeks.org/0-1-knapsack-problem-dp-10/",d:"M",s:"Love Babbar"},
+      {n:"Unique Paths",u:"https://leetcode.com/problems/unique-paths/",d:"M",s:"NeetCode"},
+      {n:"Edit Distance",u:"https://leetcode.com/problems/edit-distance/",d:"M",s:"Striver"},
+      {n:"Partition Equal Subset Sum",u:"https://leetcode.com/problems/partition-equal-subset-sum/",d:"M",s:"NeetCode"},
+      {n:"Word Break",u:"https://leetcode.com/problems/word-break/",d:"M",s:"NeetCode"},
+      {n:"Maximum Product Subarray",u:"https://leetcode.com/problems/maximum-product-subarray/",d:"M",s:"NeetCode"},
+      {n:"Distinct Subsequences",u:"https://leetcode.com/problems/distinct-subsequences/",d:"H",s:"Grokking"},
+      {n:"Burst Balloons",u:"https://leetcode.com/problems/burst-balloons/",d:"H",s:"Grokking"},
+      {n:"Regular Expression Matching",u:"https://leetcode.com/problems/regular-expression-matching/",d:"H",s:"Striver"},
+      {n:"Matrix Chain Multiplication",u:"https://www.geeksforgeeks.org/matrix-chain-multiplication-dp-8/",d:"H",s:"Love Babbar"},
+    ]},
+  { id:"GT", name:"Greedy", emoji:"🤑", color:"#633806", bg:"#FAEEDA",
+    qs:[
+      {n:"Assign Cookies",u:"https://leetcode.com/problems/assign-cookies/",d:"VE",s:"Kunal K."},
+      {n:"Lemonade Change",u:"https://leetcode.com/problems/lemonade-change/",d:"VE",s:"Striver"},
+      {n:"Maximum Units on a Truck",u:"https://leetcode.com/problems/maximum-units-on-a-truck/",d:"VE",s:"Grind 75"},
+      {n:"Jump Game",u:"https://leetcode.com/problems/jump-game/",d:"E",s:"NeetCode"},
+      {n:"Gas Station",u:"https://leetcode.com/problems/gas-station/",d:"M",s:"NeetCode"},
+      {n:"Hand of Straights",u:"https://leetcode.com/problems/hand-of-straights/",d:"M",s:"NeetCode"},
+      {n:"Merge Intervals",u:"https://leetcode.com/problems/merge-intervals/",d:"M",s:"NeetCode"},
+      {n:"Non-overlapping Intervals",u:"https://leetcode.com/problems/non-overlapping-intervals/",d:"M",s:"NeetCode"},
+      {n:"Meeting Rooms II",u:"https://leetcode.com/problems/meeting-rooms-ii/",d:"M",s:"Blind 75"},
+      {n:"Jump Game II",u:"https://leetcode.com/problems/jump-game-ii/",d:"M",s:"Striver"},
+      {n:"Minimum Arrows to Burst Balloons",u:"https://leetcode.com/problems/minimum-number-of-arrows-to-burst-balloons/",d:"M",s:"Grind 75"},
+      {n:"Task Scheduler",u:"https://leetcode.com/problems/task-scheduler/",d:"M",s:"NeetCode"},
+      {n:"IPO",u:"https://leetcode.com/problems/ipo/",d:"H",s:"Grokking"},
+    ]},
+  { id:"BM", name:"Bit Manipulation", emoji:"⚡", color:"#444441", bg:"#F1EFE8",
+    qs:[
+      {n:"Single Number",u:"https://leetcode.com/problems/single-number/",d:"VE",s:"Kunal K."},
+      {n:"Number of 1 Bits",u:"https://leetcode.com/problems/number-of-1-bits/",d:"VE",s:"Kunal K."},
+      {n:"Counting Bits",u:"https://leetcode.com/problems/counting-bits/",d:"VE",s:"NeetCode"},
+      {n:"Reverse Bits",u:"https://leetcode.com/problems/reverse-bits/",d:"VE",s:"Kunal K."},
+      {n:"Power of Two",u:"https://leetcode.com/problems/power-of-two/",d:"VE",s:"Kunal K."},
+      {n:"Missing Number",u:"https://leetcode.com/problems/missing-number/",d:"E",s:"NeetCode"},
+      {n:"Sum of Two Integers",u:"https://leetcode.com/problems/sum-of-two-integers/",d:"M",s:"NeetCode"},
+      {n:"Subsets (Bitmask)",u:"https://leetcode.com/problems/subsets/",d:"M",s:"Grokking"},
+      {n:"Single Number II",u:"https://leetcode.com/problems/single-number-ii/",d:"M",s:"Grokking"},
+      {n:"Bitwise AND of Numbers Range",u:"https://leetcode.com/problems/bitwise-and-of-numbers-range/",d:"M",s:"Grokking"},
+      {n:"Counting Bits DP+Bit",u:"https://leetcode.com/problems/counting-bits/",d:"M",s:"Striver"},
+      {n:"Find the Duplicate Number (Bit)",u:"https://leetcode.com/problems/find-the-duplicate-number/",d:"H",s:"Love Babbar"},
+    ]},
+];
+
+const DIFF_LABEL = {VE:"Very Easy", E:"Easy", M:"Medium", H:"Hard"};
+let state = {};
+let openPats = {};
+let diffFilter = "ALL";
+
+function ks(pid, i){ return "dsa300_" + pid + "_" + i; }
+function load(){ try{ const s=localStorage.getItem("dsa300_v2"); if(s) state=JSON.parse(s); }catch(e){} }
+function save(){ try{ localStorage.setItem("dsa300_v2", JSON.stringify(state)); }catch(e){} }
+
+function buildSidebar(){
+  const nav = document.getElementById("sidebar-nav");
+  nav.innerHTML = "";
+  PATTERNS.forEach(p => {
+    const done = p.qs.filter((q,i) => state[ks(p.id,i)]).length;
+    const pct = Math.round(done/p.qs.length*100);
+    const div = document.createElement("div");
+    div.className = "pat-nav-item";
+    div.id = "nav-" + p.id;
+    div.onclick = () => { scrollToPat(p.id); };
+    div.innerHTML = `<div class="pat-nav-dot" style="background:${p.color}"></div>
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span class="pat-nav-name">${p.emoji} ${p.name}</span>
+          <span class="pat-nav-count">${done}/${p.qs.length}</span>
+        </div>
+        <div class="pat-nav-prog"><div class="pat-nav-fill" id="navfill-${p.id}" style="background:${p.color};width:${pct}%"></div></div>
+      </div>`;
+    nav.appendChild(div);
+  });
+}
+
+function scrollToPat(pid){
+  const el = document.getElementById("pat-" + pid);
+  if(el) el.scrollIntoView({behavior:"smooth", block:"start"});
+}
+
+function setDiff(btn){
+  document.querySelectorAll(".df-btn").forEach(b => { b.className = "df-btn"; });
+  diffFilter = btn.dataset.d;
+  if(diffFilter === "ALL") btn.classList.add("active-all");
+  else btn.classList.add("active-" + diffFilter);
+  applyFilters();
+}
+
+function applyFilters(){
+  const q = document.getElementById("srch").value.toLowerCase();
+  PATTERNS.forEach(p => {
+    const pb = document.getElementById("pat-" + p.id);
+    if(!pb) return;
+    let vis = 0;
+    pb.querySelectorAll(".q-item").forEach((qi, i) => {
+      const d = qi.dataset.diff;
+      const nm = qi.dataset.name;
+      const showD = diffFilter === "ALL" || diffFilter === d;
+      const showQ = !q || nm.includes(q);
+      if(showD && showQ){ qi.classList.remove("hidden"); vis++; }
+      else qi.classList.add("hidden");
+    });
+    pb.style.display = (vis === 0 && (diffFilter !== "ALL" || q)) ? "none" : "";
+    const emptyEl = pb.querySelector(".empty-block");
+    if(emptyEl) emptyEl.style.display = vis === 0 ? "" : "none";
+  });
+  updateStats();
+}
+
+function updateStats(){
+  let total = 0, done = 0;
+  PATTERNS.forEach(p => {
+    p.qs.forEach((q,i) => {
+      const pb = document.getElementById("pat-" + p.id);
+      const qi = pb ? pb.querySelector(`[data-idx='${i}']`) : null;
+      if(!qi || qi.classList.contains("hidden")) return;
+      total++;
+      if(state[ks(p.id,i)]) done++;
+    });
+  });
+  const pct = total ? Math.round(done/total*100) : 0;
+  document.getElementById("s-total").textContent = total;
+  document.getElementById("s-done").textContent = done;
+  document.getElementById("s-rem").textContent = total - done;
+  document.getElementById("s-pct").textContent = pct + "%";
+  document.getElementById("hs-total").textContent = total;
+  document.getElementById("hs-done").textContent = done;
+  document.getElementById("hs-pct").textContent = pct + "%";
+  document.getElementById("master-fill").style.width = pct + "%";
+}
+
+function updatePatProgress(pid){
+  const p = PATTERNS.find(x => x.id === pid);
+  const done = p.qs.filter((q,i) => state[ks(pid,i)]).length;
+  const pct = Math.round(done/p.qs.length*100);
+  const fill = document.getElementById("progfill-" + pid);
+  const meta = document.getElementById("patmeta-" + pid);
+  const navFill = document.getElementById("navfill-" + pid);
+  if(fill) fill.style.width = pct + "%";
+  if(meta) meta.textContent = done + "/" + p.qs.length + " solved";
+  if(navFill) navFill.style.width = pct + "%";
+  const navItem = document.getElementById("nav-" + pid);
+  if(navItem) navItem.querySelector(".pat-nav-count").textContent = done + "/" + p.qs.length;
+}
+
+function chk(pid, idx, el){
+  state[ks(pid, idx)] = el.checked;
+  save();
+  const link = el.closest(".q-item").querySelector(".q-link");
+  link.classList.toggle("done", el.checked);
+  updatePatProgress(pid);
+  updateStats();
+}
+
+function togglePat(pid){
+  openPats[pid] = !openPats[pid];
+  const qlist = document.getElementById("qlist-" + pid);
+  const chev = document.getElementById("chev-" + pid);
+  if(qlist) qlist.style.display = openPats[pid] ? "" : "none";
+  if(chev) chev.classList.toggle("open", openPats[pid]);
+}
+
+function render(){
+  const con = document.getElementById("pat-container");
+  con.innerHTML = "";
+  PATTERNS.forEach(p => {
+    const done = p.qs.filter((q,i) => state[ks(p.id,i)]).length;
+    const pct = Math.round(done/p.qs.length*100);
+    const isOpen = openPats[p.id] !== false;
+
+    const div = document.createElement("div");
+    div.className = "pat-block";
+    div.id = "pat-" + p.id;
+
+    let qHTML = p.qs.map((q,i) => {
+      const checked = !!state[ks(p.id,i)];
+      return `<div class="q-item" data-diff="${q.d}" data-name="${q.n.toLowerCase()}" data-idx="${i}">
+        <input type="checkbox" class="q-cb" ${checked?"checked":""} onchange="chk('${p.id}',${i},this)">
+        <div class="q-body">
+          <a class="q-link${checked?" done":""}" href="${q.u}" target="_blank">${q.n}</a>
+          <div class="q-tags">
+            <span class="diff-tag d${q.d}">${DIFF_LABEL[q.d]}</span>
+            <span class="src-tag">${q.s}</span>
+          </div>
+        </div>
+      </div>`;
+    }).join("");
+
+    div.innerHTML = `
+      <div class="pat-prog-bar"><div class="pat-prog-fill" id="progfill-${p.id}" style="background:${p.color};width:${pct}%"></div></div>
+      <div class="pat-block-hdr" onclick="togglePat('${p.id}')">
+        <span class="pat-emoji">${p.emoji}</span>
+        <span class="pat-block-name">${p.name}</span>
+        <span class="pat-block-meta" id="patmeta-${p.id}">${done}/${p.qs.length} solved</span>
+        <span class="pat-block-chev ${isOpen?"open":""}" id="chev-${p.id}">&#9660;</span>
+      </div>
+      <div class="q-list" id="qlist-${p.id}" style="${isOpen?"":"display:none"}">${qHTML}<div class="empty-block" style="display:none">No questions match current filter.</div></div>`;
+    con.appendChild(div);
+  });
+  updateStats();
+}
+
+load();
+PATTERNS.forEach(p => openPats[p.id] = false);
+render();
+buildSidebar();
+</script>
+</body>
+</html>
